@@ -29,13 +29,19 @@ export default {
 
   async mounted() {
     await this.loadUser();
-    this.loadLocalCart();
 
-    if (this.user) {
-      await this.loadUserProfile();
-      if (this.cart.length) {
-        await this.syncCartToSupabase();
-      }
+    // Redirect to login if not authenticated
+    if (!this.user) {
+      this.$router.push("/login");
+      return;
+    }
+
+    this.loadLocalCart();
+    await this.loadUserProfile();
+
+    // Always sync cart if there are items in local storage
+    if (this.cart.length) {
+      await this.syncCartToSupabase();
     }
 
     this.loading = false;
@@ -72,6 +78,7 @@ export default {
     loadLocalCart() {
       const stored = localStorage.getItem("cart");
       this.cart = stored ? JSON.parse(stored) : [];
+      console.log("Loaded local cart:", this.cart);
     },
 
     saveLocalCart() {
@@ -79,39 +86,58 @@ export default {
     },
 
     async syncCartToSupabase() {
-      if (!this.cart.length || !this.user) return;
+      if (!this.cart.length || !this.user) {
+        console.warn("Skipping sync: cart empty or no user");
+        return;
+      }
       this.syncing = true;
 
-      const { data: existingCart } = await this.$supabase
-        .from("carts")
-        .select("id")
-        .eq("user_id", this.user.id)
-        .eq("status", "active")
-        .single();
-
-      if (existingCart) {
-        this.supabaseCartId = existingCart.id;
-        await this.$supabase
-          .from("cart_items")
-          .delete()
-          .eq("cart_id", existingCart.id);
-      } else {
-        const { data: newCart } = await this.$supabase
+      try {
+        const { data: existingCart } = await this.$supabase
           .from("carts")
-          .insert({ user_id: this.user.id })
-          .select()
+          .select("id")
+          .eq("user_id", this.user.id)
+          .eq("status", "active")
           .single();
 
-        this.supabaseCartId = newCart.id;
-      }
+        if (existingCart) {
+          this.supabaseCartId = existingCart.id;
+          console.log("Using existing cart:", this.supabaseCartId);
+          await this.$supabase
+            .from("cart_items")
+            .delete()
+            .eq("cart_id", existingCart.id);
+        } else {
+          const { data: newCart } = await this.$supabase
+            .from("carts")
+            .insert({ user_id: this.user.id })
+            .select()
+            .single();
 
-      await this.$supabase.from("cart_items").insert(
-        this.cart.map((item) => ({
+          this.supabaseCartId = newCart.id;
+          console.log("Created new cart:", this.supabaseCartId);
+        }
+
+        // Map local cart to cart_items (without selected_size since column may not exist)
+        const cartItemsToInsert = this.cart.map((item) => ({
           cart_id: this.supabaseCartId,
           product_id: item.id,
           quantity: item.quantity,
-        })),
-      );
+          // Store size info in metadata if available, or we'll get it from local cart
+        }));
+
+        const { error: insertError } = await this.$supabase
+          .from("cart_items")
+          .insert(cartItemsToInsert);
+
+        if (insertError) {
+          console.error("SYNC ERROR:", insertError);
+        } else {
+          console.log("Cart synced successfully");
+        }
+      } catch (err) {
+        console.error("SYNC EXCEPTION:", err);
+      }
 
       this.syncing = false;
     },
@@ -131,7 +157,15 @@ export default {
     },
 
     remove(item) {
-      this.cart = this.cart.filter((p) => p.id !== item.id);
+      this.cart = this.cart.filter((p) => {
+        // Don't remove if same product ID and same size (or both null)
+        if (p.id === item.id) {
+          const pSize = p.size || null;
+          const itemSize = item.size || null;
+          return pSize !== itemSize;
+        }
+        return true;
+      });
       this.saveLocalCart();
       this.syncCartToSupabase();
     },
@@ -149,19 +183,34 @@ export default {
         return;
       }
 
-      if (!this.user || !this.supabaseCartId) {
+      if (!this.user) {
         this.errorMsg = "Session error. Please refresh.";
         return;
       }
 
       this.placingOrder = true;
 
+      // Ensure cart is synced first
+      if (!this.supabaseCartId) {
+        console.log("No cart ID, syncing now...");
+        await this.syncCartToSupabase();
+      }
+
+      if (!this.supabaseCartId) {
+        this.errorMsg = "Failed to sync cart. Please try again.";
+        this.placingOrder = false;
+        return;
+      }
+
+      console.log("Using cart ID:", this.supabaseCartId);
+
       /* 1️⃣ Fetch cart items WITH product info */
-      const { data: cartItems } = await this.$supabase
+      const { data: cartItems, error: fetchError } = await this.$supabase
         .from("cart_items")
         .select(
           `
           quantity,
+          product_id,
           products:product_id (
             id,
             name,
@@ -170,6 +219,15 @@ export default {
         `,
         )
         .eq("cart_id", this.supabaseCartId);
+
+      console.log("Fetched cart items:", cartItems, "Error:", fetchError);
+
+      if (fetchError) {
+        console.error("FETCH CART ITEMS ERROR:", fetchError);
+        this.errorMsg = "Failed to fetch cart items.";
+        this.placingOrder = false;
+        return;
+      }
 
       if (!cartItems || !cartItems.length) {
         this.errorMsg = "Cart is empty.";
@@ -202,14 +260,20 @@ export default {
         return;
       }
 
-      /* 3️⃣ Insert order items (THIS WAS MISSING) */
-      const orderItems = cartItems.map((item) => ({
-        order_id: order.id,
-        product_id: item.products.id,
-        product_name: item.products.name,
-        unit_price: item.products.price,
-        quantity: item.quantity,
-      }));
+      /* 3️⃣ Insert order items WITH SIZES from local cart */
+      const orderItems = cartItems.map((item) => {
+        // Find matching item in local cart to get size
+        const localItem = this.cart.find((ci) => ci.id === item.product_id);
+
+        return {
+          order_id: order.id,
+          product_id: item.products.id,
+          product_name: item.products.name,
+          unit_price: item.products.price,
+          quantity: item.quantity,
+          selected_size: localItem?.size || null,
+        };
+      });
 
       const { error: itemsError } = await this.$supabase
         .from("order_items")
@@ -289,12 +353,17 @@ export default {
     <!-- CART -->
     <div v-else class="cart-content">
       <div class="items" ref="items">
-        <div v-for="item in cart" :key="item.id" class="cart-item">
+        <div
+          v-for="(item, index) in cart"
+          :key="`${item.id}-${item.size}-${index}`"
+          class="cart-item"
+        >
           <img :src="item.image_url" />
 
           <div class="details">
             <h3>{{ item.name }}</h3>
             <span>GH¢ {{ item.price }}</span>
+            <span v-if="item.size" class="size-badge">{{ item.size }}</span>
 
             <div class="quantity">
               <button @click="decrease(item)">−</button>
@@ -428,6 +497,16 @@ export default {
   width: 32px;
   height: 32px;
   border-radius: 50%;
+}
+
+.size-badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  background: #f0f0f0;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  color: #666;
+  margin-top: 0.4rem;
 }
 
 .remove {

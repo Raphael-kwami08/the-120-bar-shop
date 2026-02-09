@@ -1,22 +1,28 @@
 <script setup>
+import SizeManager from "~/components/SizeManager.vue";
+
 definePageMeta({ layout: "admin" });
 
 const { $supabase, $gsap } = useNuxtApp();
 
-/* ---------------- CATEGORIES ---------------- */
+/* Categories with size requirements */
 const categories = [
-  { label: "T-Shirts", value: "T-Shirt" },
-  { label: "Shorts", value: "Shorts" },
-  { label: "Tank Tops & Socks", value: "Tank Top" },
-  { label: "Jeans", value: "Jeans" },
-  { label: "Hoodies", value: "Hoodie" },
-  { label: "Jewelries & Accessories", value: "Accessories & Accessories" },
-  { label: "Dress", value: "Dress" },
-  { label: "Joggers", value: "Joggers" },
-  { label: "Thrifted", value: "Thrifted" },
-  { label: "Longs Sleeve", value: "Longs Sleeve" },
-  { label: "Hats & Caps", value: "Hats & Caps" },
-  { label: "Jerseys", value: "Jersey" },
+  { label: "T-Shirts", value: "T-Shirt", requiresSizes: true },
+  { label: "Shorts", value: "Shorts", requiresSizes: true },
+  { label: "Tank Tops & Socks", value: "Tank Top", requiresSizes: true },
+  { label: "Jeans", value: "Jeans", requiresSizes: false },
+  { label: "Hoodies", value: "Hoodie", requiresSizes: false },
+  {
+    label: "Jewelries & Accessories",
+    value: "Accessories & Accessories",
+    requiresSizes: false,
+  },
+  { label: "Dress", value: "Dress", requiresSizes: false },
+  { label: "Joggers", value: "Joggers", requiresSizes: false },
+  { label: "Thrifted", value: "Thrifted", requiresSizes: false },
+  { label: "Longs Sleeve", value: "Longs Sleeve", requiresSizes: true },
+  { label: "Hats & Caps", value: "Hats & Caps", requiresSizes: false },
+  { label: "Jerseys", value: "Jersey", requiresSizes: false },
 ];
 
 const products = ref([]);
@@ -119,6 +125,10 @@ async function createProduct() {
       price: form.value.price,
       category: form.value.category,
       is_active: form.value.is_active,
+      sizes:
+        form.value.sizes && form.value.sizes.length > 0
+          ? form.value.sizes
+          : null,
     })
     .select()
     .single();
@@ -137,6 +147,10 @@ async function updateProduct() {
       price: form.value.price,
       category: form.value.category,
       is_active: form.value.is_active,
+      sizes:
+        form.value.sizes && form.value.sizes.length > 0
+          ? form.value.sizes
+          : null,
     })
     .eq("id", id);
 
@@ -182,6 +196,7 @@ function editProduct(product) {
     price: product.price,
     category: product.category,
     is_active: product.is_active,
+    sizes: product.sizes || [],
     images: product.product_images.map((i) => ({
       url: i.image_url,
       image_url: i.image_url,
@@ -221,6 +236,7 @@ function resetForm() {
     description: "",
     price: 120,
     category: "",
+    sizes: [],
     images: [],
     is_active: true,
   };
@@ -281,6 +297,9 @@ function resetForm() {
             {{ c.label }}
           </option>
         </select>
+
+        <!-- SIZE MANAGER -->
+        <SizeManager v-model="form.sizes" />
 
         <input
           ref="fileInput"

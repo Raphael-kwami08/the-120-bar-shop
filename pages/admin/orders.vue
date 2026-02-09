@@ -24,7 +24,40 @@ onMounted(async () => {
     return;
   }
 
-  orders.value = data || [];
+  // Fetch detailed items with sizes for each order
+  const ordersWithItems = await Promise.all(
+    (data || []).map(async (order) => {
+      const { data: items } = await $supabase
+        .from("order_items")
+        .select(
+          "id, product_name, unit_price, quantity, product_id, selected_size",
+        )
+        .eq("order_id", order.order_id);
+
+      // Fetch product images for each item
+      const itemsWithImages = await Promise.all(
+        (items || []).map(async (item) => {
+          const { data: images } = await $supabase
+            .from("product_images")
+            .select("image_url")
+            .eq("product_id", item.product_id)
+            .limit(3);
+
+          return {
+            ...item,
+            images: images?.map((i) => i.image_url) || [],
+          };
+        }),
+      );
+
+      return {
+        ...order,
+        items: itemsWithImages,
+      };
+    }),
+  );
+
+  orders.value = ordersWithItems;
   loading.value = false;
 
   $gsap.from(".order-row", {
@@ -82,7 +115,7 @@ function printOrder() {
     .map(
       (item) => `
     <tr>
-      <td>${item.product_name}</td>
+      <td>${item.product_name}${item.selected_size ? ` (${item.selected_size})` : ""}</td>
       <td style="text-align: center;">${item.quantity}</td>
       <td style="text-align: right;">GH¢ ${item.unit_price}</td>
       <td style="text-align: right;">GH¢ ${item.unit_price * item.quantity}</td>
@@ -331,6 +364,9 @@ function printOrder() {
           <div class="info">
             <strong>{{ item.product_name }}</strong>
             <span>Qty {{ item.quantity }}</span>
+            <span v-if="item.selected_size" class="size-badge">
+              Size: {{ item.selected_size }}
+            </span>
           </div>
 
           <span>GH¢ {{ item.unit_price }}</span>
@@ -634,6 +670,17 @@ function printOrder() {
 
 .info span {
   font-size: 0.9rem;
+  color: #666;
+}
+
+.size-badge {
+  display: inline-flex;
+  width: fit-content;
+  padding: 0.25rem 0.6rem;
+  background: #f0f0f0;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
   color: #666;
 }
 

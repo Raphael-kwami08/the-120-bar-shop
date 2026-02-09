@@ -52,7 +52,6 @@ export default {
       console.error("Error:", err);
     } finally {
       this.loading = false;
-      this.$nextTick(() => this.animateIn());
     }
   },
 
@@ -114,14 +113,23 @@ export default {
         (data || []).map(async (order) => {
           const itemsWithImages = await Promise.all(
             order.order_items.map(async (item) => {
+              // Fetch images
               const { data: images } = await this.$supabase
                 .from("product_images")
                 .select("image_url, position")
                 .eq("product_id", item.product_id)
                 .order("position", { ascending: true });
 
+              // Try to fetch selected_size from order_items table directly
+              const { data: itemDetail } = await this.$supabase
+                .from("order_items")
+                .select("selected_size")
+                .eq("id", item.id)
+                .single();
+
               return {
                 ...item,
+                selected_size: itemDetail?.selected_size || null,
                 images: images?.map((i) => i.image_url) || [],
               };
             }),
@@ -177,18 +185,6 @@ export default {
         cancelled: "✕",
       };
       return icons[status.toLowerCase()] || "•";
-    },
-
-    animateIn() {
-      if (!this.$gsap) return;
-
-      this.$gsap.from(".order-card", {
-        y: 20,
-        opacity: 0,
-        stagger: 0.08,
-        duration: 0.6,
-        ease: "power3.out",
-      });
     },
   },
 };
@@ -363,6 +359,9 @@ export default {
                       <h4 class="item-name">{{ item.product_name }}</h4>
                       <div class="item-meta">
                         <span class="quantity">× {{ item.quantity }}</span>
+                        <span v-if="item.selected_size" class="size-badge">
+                          {{ item.selected_size }}
+                        </span>
                         <span class="price">GH¢ {{ item.unit_price }}</span>
                       </div>
                     </div>
@@ -1017,6 +1016,8 @@ export default {
   gap: 1rem;
   font-size: 0.85rem;
   color: var(--text-secondary);
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .quantity,
@@ -1024,6 +1025,17 @@ export default {
   display: flex;
   align-items: center;
   gap: 0.3rem;
+}
+
+.size-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.6rem;
+  background: #f0f0f0;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #666;
 }
 
 .item-subtotal {

@@ -89,6 +89,12 @@ export default {
 
     /* ---------------- CART ---------------- */
     addToCart(product, event) {
+      // If product has sizes, redirect to product page instead
+      if (product.sizes && product.sizes.length > 0) {
+        this.$router.push(`/shop/${product.id}`);
+        return;
+      }
+
       const stored = localStorage.getItem("cart");
       let cart = stored ? JSON.parse(stored) : [];
 
@@ -103,6 +109,7 @@ export default {
           price: product.price,
           image_url: product.image_url,
           quantity: 1,
+          size: null,
         });
       }
 
@@ -258,7 +265,11 @@ export default {
         </div>
 
         <button class="add-btn" @click="addToCart(product, $event)">
-          Add to cart
+          {{
+            product.sizes && product.sizes.length > 0
+              ? "Select size"
+              : "Add to cart"
+          }}
         </button>
       </article>
     </div>
