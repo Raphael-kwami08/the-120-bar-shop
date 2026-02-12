@@ -15,7 +15,7 @@ export default defineNuxtConfig({
         { charset: "utf-8" },
       ],
       link: [
-        { rel: "icon", type: "image/png", href: "./assets/images/logo.png" },
+        { rel: "icon", type: "image/png", href: "/logo.png" },
         {
           rel: "stylesheet",
           href: "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0",
@@ -30,6 +30,11 @@ export default defineNuxtConfig({
     public: {
       supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL,
       supabaseAnonKey: process.env.NUXT_PUBLIC_SUPABASE_ANON_KEY,
+    },
+  },
+  nitro: {
+    firebase: {
+      gen: 2,
     },
   },
 });

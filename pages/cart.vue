@@ -10,6 +10,7 @@ export default {
       placingOrder: false,
       success: false,
       errorMsg: "",
+      showAuthOverlay: false,
 
       user: null,
       supabaseCartId: null,
@@ -30,9 +31,10 @@ export default {
   async mounted() {
     await this.loadUser();
 
-    // Redirect to login if not authenticated
     if (!this.user) {
-      this.$router.push("/login");
+      this.showAuthOverlay = true;
+      this.loading = false;
+      this.$nextTick(() => this.animateAuthOverlay());
       return;
     }
 
@@ -58,7 +60,24 @@ export default {
   },
 
   methods: {
-    /* ================= AUTH ================= */
+    animateAuthOverlay() {
+      const tl = this.$gsap.timeline({ defaults: { ease: "power3.out" } });
+
+      tl.from(".auth-overlay", {
+        opacity: 0,
+        duration: 0.3,
+      }).from(
+        ".auth-modal",
+        {
+          y: 40,
+          scale: 0.95,
+          opacity: 0,
+          duration: 0.5,
+        },
+        "-=0.2",
+      );
+    },
+
     async loadUser() {
       const { data } = await this.$supabase.auth.getUser();
       this.user = data.user;
@@ -326,73 +345,87 @@ export default {
 
 <template>
   <section class="cart-page">
-    <header class="cart-header">
-      <h1>Your Cart</h1>
-      <p v-if="cart.length">{{ totalItems }} item(s)</p>
-    </header>
+    <!-- AUTH OVERLAY -->
+    <div v-if="showAuthOverlay" class="auth-overlay">
+      <div class="auth-modal">
+        <h2>Create an account to continue</h2>
+        <p>Please sign up or log in to view your cart and place orders.</p>
 
-    <!-- SUCCESS -->
-    <div v-if="success" class="success">
-      <div class="success-icon">✓</div>
-      <h2>Order placed successfully</h2>
-      <p>Your order has been received and is being processed.</p>
-
-      <div class="actions">
-        <NuxtLink to="/shop">Continue shopping</NuxtLink>
-        <NuxtLink to="/orders">View orders</NuxtLink>
+        <div class="auth-actions">
+          <NuxtLink to="/signup" class="primary">Sign Up</NuxtLink>
+          <NuxtLink to="/login" class="secondary">Login</NuxtLink>
+        </div>
       </div>
     </div>
+    <div :class="{ blurred: showAuthOverlay }">
+      <header class="cart-header">
+        <h1>Your Cart</h1>
+        <p v-if="cart.length">{{ totalItems }} item(s)</p>
+      </header>
 
-    <!-- EMPTY -->
-    <div v-else-if="!loading && cart.length === 0" class="empty">
-      <h2>Your cart is empty</h2>
-      <p>Looks like you haven’t added anything yet.</p>
-      <NuxtLink to="/shop">Browse products</NuxtLink>
-    </div>
+      <!-- SUCCESS -->
+      <div v-if="success" class="success">
+        <div class="success-icon">✓</div>
+        <h2>Order placed successfully</h2>
+        <p>Your order has been received and is being processed.</p>
 
-    <!-- CART -->
-    <div v-else class="cart-content">
-      <div class="items" ref="items">
-        <div
-          v-for="(item, index) in cart"
-          :key="`${item.id}-${item.size}-${index}`"
-          class="cart-item"
-        >
-          <img :src="item.image_url" />
+        <div class="actions">
+          <NuxtLink to="/shop">Continue shopping</NuxtLink>
+          <NuxtLink to="/orders">View orders</NuxtLink>
+        </div>
+      </div>
 
-          <div class="details">
-            <h3>{{ item.name }}</h3>
-            <span>GH¢ {{ item.price }}</span>
-            <span v-if="item.size" class="size-badge">{{ item.size }}</span>
+      <!-- EMPTY -->
+      <div v-else-if="!loading && cart.length === 0" class="empty">
+        <h2>Your cart is empty</h2>
+        <p>Looks like you haven’t added anything yet.</p>
+        <NuxtLink to="/shop">Browse products</NuxtLink>
+      </div>
 
-            <div class="quantity">
-              <button @click="decrease(item)">−</button>
-              <span>{{ item.quantity }}</span>
-              <button @click="increase(item)">+</button>
+      <!-- CART -->
+      <div v-else class="cart-content">
+        <div class="items" ref="items">
+          <div
+            v-for="(item, index) in cart"
+            :key="`${item.id}-${item.size}-${index}`"
+            class="cart-item"
+          >
+            <img :src="item.image_url" />
+
+            <div class="details">
+              <h3>{{ item.name }}</h3>
+              <span>GH¢ {{ item.price }}</span>
+              <span v-if="item.size" class="size-badge">{{ item.size }}</span>
+
+              <div class="quantity">
+                <button @click="decrease(item)">−</button>
+                <span>{{ item.quantity }}</span>
+                <button @click="increase(item)">+</button>
+              </div>
             </div>
+
+            <button class="remove" @click="remove(item)">Remove</button>
+          </div>
+        </div>
+
+        <aside class="summary">
+          <h3>Delivery Address</h3>
+          <input v-model="address.address_line" placeholder="Address" />
+          <input v-model="address.city" placeholder="City" />
+          <input v-model="address.region" placeholder="Region" />
+
+          <div class="row">
+            <span>Total</span>
+            <strong>GH¢ {{ totalPrice }}</strong>
           </div>
 
-          <button class="remove" @click="remove(item)">Remove</button>
-        </div>
+          <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
+
+          <button class="checkout" @click="placeOrder" :disabled="placingOrder">
+            {{ placingOrder ? "Placing order…" : "Place order" }}
+          </button>
+        </aside>
       </div>
-
-      <aside class="summary">
-        <h3>Delivery Address</h3>
-        <input v-model="address.address_line" placeholder="Address" />
-        <input v-model="address.city" placeholder="City" />
-        <input v-model="address.region" placeholder="Region" />
-
-        <div class="row">
-          <span>Total</span>
-          <strong>GH¢ {{ totalPrice }}</strong>
-        </div>
-
-        <p v-if="errorMsg" class="error">{{ errorMsg }}</p>
-
-        <button class="checkout" @click="placeOrder" :disabled="placingOrder">
-          {{ placingOrder ? "Placing order…" : "Place order" }}
-        </button>
-      </aside>
     </div>
   </section>
 </template>
@@ -551,5 +584,63 @@ export default {
     border-radius: 8px;
     border: 1px solid #ccc;
   }
+}
+
+.blurred {
+  filter: blur(8px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2000;
+}
+
+.auth-modal {
+  background: #fff;
+  padding: 3rem;
+  border-radius: 20px;
+  max-width: 420px;
+  text-align: center;
+  box-shadow: 0 40px 80px rgba(0, 0, 0, 0.25);
+}
+
+.auth-modal h2 {
+  margin-bottom: 1rem;
+}
+
+.auth-modal p {
+  margin-bottom: 2rem;
+  color: #555;
+}
+
+.auth-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+}
+
+.auth-actions a {
+  padding: 0.8rem 1.5rem;
+  border-radius: 12px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.primary {
+  background: #000;
+  color: #fff;
+}
+
+.secondary {
+  background: #f3f3f3;
+  color: #000;
 }
 </style>
