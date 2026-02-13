@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { useHead, useAsyncData } from "#imports";
 import CartNotification from "~/components/CartNotification.vue";
 import SizeSelector from "~/components/SizeSelector.vue";
+import SkeletonLoader from "~/components/SkeletonLoader.vue";
 import { fetchProductStock } from "~/utils/stock";
 
 const route = useRoute();
@@ -17,6 +18,7 @@ const quantity = ref(1);
 const selectedSize = ref(null);
 const added = ref(false);
 const stockData = ref(null);
+const stockLoading = ref(true);
 
 /* REFS */
 const container = ref(null);
@@ -74,6 +76,7 @@ if (productData.value) {
   if (product.value.id) {
     fetchProductStock($supabase, product.value.id).then((data) => {
       stockData.value = data;
+      stockLoading.value = false;
     });
   }
 }
@@ -85,8 +88,10 @@ watch(
     if (newVal && product.value) {
       // Fetch stock when product data changes (non-blocking)
       if (product.value.id) {
+        stockLoading.value = true;
         fetchProductStock($supabase, product.value.id).then((data) => {
           stockData.value = data;
+          stockLoading.value = false;
         });
       }
       // Add a small delay to ensure DOM refs are available
@@ -138,6 +143,7 @@ onMounted(() => {
         if (product.value.id) {
           fetchProductStock($supabase, product.value.id).then((data) => {
             stockData.value = data;
+            stockLoading.value = false;
           });
         }
 
@@ -369,8 +375,11 @@ function animateProductPage() {
 
         <!-- STOCK INFO -->
         <div class="stock-info">
+          <div v-if="stockLoading" class="stock-skeleton">
+            <SkeletonLoader type="text" />
+          </div>
           <div
-            v-if="
+            v-else-if="
               sizeStockRecordExists && currentStock <= 3 && currentStock > 0
             "
             class="stock-badge low-stock"

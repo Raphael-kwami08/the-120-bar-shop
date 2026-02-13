@@ -1,19 +1,24 @@
 <script>
 import CartNotification from "~/components/CartNotification.vue";
+import SkeletonLoader from "~/components/SkeletonLoader.vue";
 import { fetchProductStock } from "~/utils/stock";
 
 export default {
   name: "SectionTwo",
   components: {
     CartNotification,
+    SkeletonLoader,
   },
 
   data() {
     return {
-      allProducts: [], // full dataset
-      products: [], // displayed (max 5)
+      allProducts: [],
+      products: [],
       loading: true,
-      productStockMap: {}, // map of product.id -> stock data
+      productStockMap: {},
+
+      observer: null,
+      hasAnimated: false,
 
       activeCategory: "all",
       categories: [
@@ -41,31 +46,20 @@ export default {
     await this.fetchProducts();
 
     this.$nextTick(() => {
-      // animate products first, then position the underline to avoid layout jumps
-      this.animateProducts();
       this.initUnderline();
+      this.setupObserver();
     });
 
-    // recompute underline on resize to keep it aligned when tabs wrap
     window.addEventListener("resize", this.initUnderline);
   },
 
-  beforeDestroy() {
-    try {
-      window.removeEventListener("resize", this.initUnderline);
-    } catch (e) {}
-  },
-
   beforeUnmount() {
-    try {
-      window.removeEventListener("resize", this.initUnderline);
-    } catch (e) {}
+    window.removeEventListener("resize", this.initUnderline);
+    if (this.observer) this.observer.disconnect();
   },
 
   methods: {
-    /* -----------------------------
-       FETCH ALL PRODUCTS
-    ----------------------------- */
+    /* ================= FETCH PRODUCTS ================= */
     async fetchProducts() {
       const { data } = await this.$supabase
         .from("products")
@@ -73,67 +67,63 @@ export default {
         .eq("is_active", true);
 
       this.allProducts = data || [];
+      this.loading = false;
 
-      // Fetch stock data for all products
       for (const product of this.allProducts) {
-        const stockData = await fetchProductStock(this.$supabase, product.id);
-        this.productStockMap[product.id] = stockData;
+        fetchProductStock(this.$supabase, product.id)
+          .then((stockData) => {
+            this.$set(this.productStockMap, product.id, stockData);
+          })
+          .catch(() => {});
       }
 
       this.selectProducts();
-      this.loading = false;
     },
 
     hasStock(product) {
       const stockData = this.productStockMap[product.id];
-      if (!stockData) return false;
+      if (!stockData) return true;
 
       if (Array.isArray(stockData)) {
-        // Product has sizes, check if any size has stock
         return stockData.some((s) => s.stock_quantity > 0);
       } else {
-        // Single size product
         return stockData?.stock_quantity > 0;
       }
     },
 
-    /* -----------------------------
-       RANDOM PICK (MAX 5)
-    ----------------------------- */
+    /* ================= RANDOM SELECT ================= */
     selectProducts(category = "all") {
       let pool =
         category === "all"
           ? this.allProducts
           : this.allProducts.filter((p) => p.category === category);
 
-      // Only show products with stock
       pool = pool.filter((p) => this.hasStock(p));
 
-      // Shuffle array
       const shuffled = [...pool].sort(() => 0.5 - Math.random());
-
-      // Take only 5
       this.products = shuffled.slice(0, 5);
 
-      this.$nextTick(() => this.animateProducts(true));
+      this.$nextTick(() => {
+        if (this.hasAnimated) {
+          this.animateProducts();
+        }
+      });
     },
 
-    /* -----------------------------
-       FILTER TABS
-    ----------------------------- */
+    /* ================= CATEGORY ================= */
     setCategory(value, index) {
       if (this.activeCategory === value) return;
 
       this.activeCategory = value;
-      // wait for DOM updates (products/cards/tabs layout) before moving underline
+
       this.$nextTick(() => {
         this.selectProducts(value);
         this.moveUnderline(index);
       });
     },
 
+    /* ================= UNDERLINE ================= */
     initUnderline() {
-      // try to position underline under the currently active tab (or fallback to first)
       const tabs = this.$refs.tabs || [];
       const activeIndex = this.categories.findIndex(
         (c) => c.value === this.activeCategory,
@@ -159,9 +149,38 @@ export default {
       });
     },
 
-    /* -----------------------------
-       CART
-    ----------------------------- */
+    /* ================= VIEWPORT STAGGER ================= */
+    setupObserver() {
+      if (!this.$refs.cards) return;
+
+      this.observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting && !this.hasAnimated) {
+              this.hasAnimated = true;
+              this.animateProducts();
+            }
+          });
+        },
+        { threshold: 0.2 },
+      );
+
+      this.observer.observe(this.$refs.cards);
+    },
+
+    animateProducts() {
+      if (!this.$refs.cards) return;
+
+      this.$gsap.from(this.$refs.cards.children, {
+        y: 40,
+        opacity: 0,
+        stagger: 0.08,
+        duration: 0.6,
+        ease: "power3.out",
+      });
+    },
+
+    /* ================= CART ================= */
     addToCart(product, event) {
       const stored = localStorage.getItem("cart");
       let cart = stored ? JSON.parse(stored) : [];
@@ -181,63 +200,17 @@ export default {
       }
 
       localStorage.setItem("cart", JSON.stringify(cart));
-
-      // Show notification
       this.$refs.cartNotification.showNotification(product.name, 1);
 
-      // Button animation
       this.$gsap.fromTo(
         event.currentTarget,
         { scale: 0.95 },
         { scale: 1, duration: 0.25, ease: "power2.out" },
       );
-
-      // Ripple effect
-      this.createRipple(event);
     },
 
-    createRipple(event) {
-      const button = event.currentTarget;
-      const ripple = document.createElement("span");
-      const rect = button.getBoundingClientRect();
-      const size = Math.max(rect.width, rect.height);
-      const x = event.clientX - rect.left - size / 2;
-      const y = event.clientY - rect.top - size / 2;
-
-      ripple.style.width = ripple.style.height = size + "px";
-      ripple.style.left = x + "px";
-      ripple.style.top = y + "px";
-      ripple.classList.add("ripple");
-
-      button.appendChild(ripple);
-
-      setTimeout(() => ripple.remove(), 600);
-    },
-
-    /* -----------------------------
-       NAV
-    ----------------------------- */
     goToProduct(product) {
       this.$router.push(`/shop/${product.id}`);
-    },
-
-    /* -----------------------------
-       ANIMATIONS
-    ----------------------------- */
-    animateProducts(reset = false) {
-      if (!this.$refs.cards) return;
-
-      if (reset) {
-        this.$gsap.killTweensOf(this.$refs.cards.children);
-      }
-
-      this.$gsap.from(this.$refs.cards.children, {
-        y: 30,
-        opacity: 0,
-        stagger: 0.08,
-        duration: 0.6,
-        ease: "power3.out",
-      });
     },
 
     hoverIn(el) {
@@ -290,7 +263,10 @@ export default {
     </header>
 
     <!-- LOADING -->
-    <div v-if="loading" class="loading">Loading products…</div>
+    <div v-if="loading" class="loading">
+      <div class="spinner"></div>
+      <p>Loading products…</p>
+    </div>
 
     <!-- GRID -->
     <div v-else class="grid" ref="cards">
@@ -301,9 +277,14 @@ export default {
         @mouseenter="hoverIn($event.currentTarget)"
         @mouseleave="hoverOut($event.currentTarget)"
       >
+        <div v-if="!product.image_url" class="image-skeleton">
+          <SkeletonLoader type="image" />
+        </div>
         <img
+          v-else
           :src="product.image_url"
           :alt="product.name"
+          loading="lazy"
           @click="goToProduct(product)"
         />
 
@@ -509,6 +490,66 @@ export default {
   to {
     transform: scale(4);
     opacity: 0;
+  }
+}
+
+/* ================= LOADING ================= */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 3rem;
+  color: #666;
+}
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 4px solid #f0f0f0;
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.image-skeleton {
+  width: 100%;
+  height: 240px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.stock-badge.loading {
+  background: #e3f2fd;
+  color: #1976d2;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
   }
 }
 

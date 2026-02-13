@@ -1,11 +1,13 @@
 <script>
 import CartNotification from "~/components/CartNotification.vue";
+import SkeletonLoader from "~/components/SkeletonLoader.vue";
 import { fetchProductStock } from "~/utils/stock";
 
 export default {
   name: "ShopPage",
   components: {
     CartNotification,
+    SkeletonLoader,
   },
 
   data() {
@@ -15,6 +17,7 @@ export default {
       productStockMap: {},
 
       search: "",
+      searchTimeout: null,
       activeCategory: "all",
 
       categories: [
@@ -56,6 +59,16 @@ export default {
     },
   },
 
+  watch: {
+    search() {
+      // Debounce search to avoid excessive rendering
+      clearTimeout(this.searchTimeout);
+      this.searchTimeout = setTimeout(() => {
+        this.animateProducts(true);
+      }, 300);
+    },
+  },
+
   async mounted() {
     await this.fetchProducts();
     this.$nextTick(() => {
@@ -76,18 +89,23 @@ export default {
       this.products = data || [];
       this.loading = false;
 
-      // Fetch stock data for all products in parallel (don't block UI)
+      // Fetch stock data for all products in parallel (non-blocking)
       this.products.forEach((product) => {
-        fetchProductStock(this.$supabase, product.id).then((stockData) => {
-          this.productStockMap[product.id] = stockData;
-          this.$forceUpdate();
-        });
+        fetchProductStock(this.$supabase, product.id)
+          .then((stockData) => {
+            this.$set(this.productStockMap, product.id, stockData);
+          })
+          .catch(() => {
+            // Handle error silently, product will show as in-stock by default
+          });
       });
     },
 
     hasStock(product) {
       const stockData = this.productStockMap[product.id];
-      if (!stockData) return false;
+
+      // If stock data hasn't loaded yet, assume in-stock (optimistic)
+      if (!stockData) return true;
 
       if (Array.isArray(stockData)) {
         // Product has sizes, check if any size has stock
@@ -180,6 +198,8 @@ export default {
 
       if (reset) {
         this.$gsap.killTweensOf(this.$refs.grid.children);
+        // Reset to visible state
+        this.$gsap.set(this.$refs.grid.children, { opacity: 1, y: 0 });
       }
 
       this.$gsap.from(this.$refs.grid.children, {
@@ -265,7 +285,10 @@ export default {
     </header>
 
     <!-- LOADING -->
-    <div v-if="loading" class="loading">Loading products…</div>
+    <div v-if="loading" class="loading">
+      <div class="spinner"></div>
+      <p>Loading products…</p>
+    </div>
 
     <!-- GRID -->
     <div v-else class="grid" ref="grid">
@@ -277,7 +300,7 @@ export default {
         @mouseleave="hoverOut($event.currentTarget)"
       >
         <div class="image-wrap" @click="goToProduct(product)">
-          <img :src="product.image_url" />
+          <img :src="product.image_url" loading="lazy" />
         </div>
 
         <div class="info">
@@ -315,6 +338,43 @@ export default {
   display: flex;
   flex-direction: column;
   gap: 4rem;
+}
+
+/* LOADING */
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 4rem;
+  color: #666;
+  min-height: 400px;
+}
+
+.spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid #f0f0f0;
+  border-top-color: #000;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.tiny-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #1976d2;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* HEADER */
@@ -461,6 +521,29 @@ export default {
   color: #2e7d32;
   border-radius: 4px;
   font-weight: 600;
+}
+
+.loading-badge {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  background: #e3f2fd;
+  color: #1976d2;
+  border-radius: 4px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
 }
 
 /* BUTTON */
