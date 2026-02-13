@@ -59,7 +59,6 @@ export default {
   },
 
   methods: {
-    /* ================= FETCH PRODUCTS ================= */
     async fetchProducts() {
       const { data } = await this.$supabase
         .from("products")
@@ -91,7 +90,6 @@ export default {
       }
     },
 
-    /* ================= RANDOM SELECT ================= */
     selectProducts(category = "all") {
       let pool =
         category === "all"
@@ -110,7 +108,6 @@ export default {
       });
     },
 
-    /* ================= CATEGORY ================= */
     setCategory(value, index) {
       if (this.activeCategory === value) return;
 
@@ -122,7 +119,6 @@ export default {
       });
     },
 
-    /* ================= UNDERLINE ================= */
     initUnderline() {
       const tabs = this.$refs.tabs || [];
       const activeIndex = this.categories.findIndex(
@@ -149,7 +145,6 @@ export default {
       });
     },
 
-    /* ================= VIEWPORT STAGGER ================= */
     setupObserver() {
       if (!this.$refs.cards) return;
 
@@ -180,35 +175,6 @@ export default {
       });
     },
 
-    /* ================= CART ================= */
-    addToCart(product, event) {
-      const stored = localStorage.getItem("cart");
-      let cart = stored ? JSON.parse(stored) : [];
-
-      const existing = cart.find((i) => i.id === product.id);
-
-      if (existing) {
-        existing.quantity += 1;
-      } else {
-        cart.push({
-          id: product.id,
-          name: product.name,
-          price: product.price,
-          image_url: product.image_url,
-          quantity: 1,
-        });
-      }
-
-      localStorage.setItem("cart", JSON.stringify(cart));
-      this.$refs.cartNotification.showNotification(product.name, 1);
-
-      this.$gsap.fromTo(
-        event.currentTarget,
-        { scale: 0.95 },
-        { scale: 1, duration: 0.25, ease: "power2.out" },
-      );
-    },
-
     goToProduct(product) {
       this.$router.push(`/shop/${product.id}`);
     },
@@ -236,15 +202,12 @@ export default {
 
 <template>
   <section class="section-two">
-    <!-- CART NOTIFICATION -->
     <CartNotification ref="cartNotification" />
 
-    <!-- HEADER -->
     <header class="section-header">
       <h2>Shop Everything</h2>
       <p>Curated picks — everything GH¢120.</p>
 
-      <!-- FILTER -->
       <div class="filter">
         <div class="tabs">
           <button
@@ -256,19 +219,16 @@ export default {
           >
             {{ cat.label }}
           </button>
-
           <span class="underline" ref="underline"></span>
         </div>
       </div>
     </header>
 
-    <!-- LOADING -->
     <div v-if="loading" class="loading">
       <div class="spinner"></div>
       <p>Loading products…</p>
     </div>
 
-    <!-- GRID -->
     <div v-else class="grid" ref="cards">
       <div
         v-for="product in products"
@@ -293,16 +253,15 @@ export default {
             {{ product.name }}
           </h3>
           <span class="price">GH¢ {{ product.price }}</span>
-          <span class="stock-badge in-stock">✓ In Stock</span>
+          <span class="stock-badge in-stock">In Stock</span>
         </div>
 
-        <button class="add-btn" @click="addToCart(product, $event)">
-          Add to cart
+        <button class="add-btn" @click="goToProduct(product)">
+          View Product
         </button>
       </div>
     </div>
 
-    <!-- FOOTER -->
     <div class="under">
       <NuxtLink to="/shop">
         <button>View More Products</button>
@@ -310,6 +269,69 @@ export default {
     </div>
   </section>
 </template>
+
+<style lang="scss" scoped>
+/* ONLY CARD DESIGN IMPROVED BELOW */
+
+.product-card {
+  background: #fff;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.06);
+  display: flex;
+  flex-direction: column;
+  transition: box-shadow 0.3s ease;
+}
+
+.product-card:hover {
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.08);
+}
+
+.product-card img {
+  width: 100%;
+  height: 240px;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.product-card:hover img {
+  transform: scale(1.05);
+}
+
+.info {
+  padding: 1.2rem 1.2rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.info h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.price {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.add-btn {
+  margin: 1rem auto 1.4rem;
+  width: 85%;
+  padding: 0.9rem;
+  background: #000;
+  color: #fff;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  border: none;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.add-btn:hover {
+  background: #111;
+}
+</style>
 
 <style lang="scss" scoped>
 .section-two {

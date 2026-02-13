@@ -340,7 +340,7 @@ export default {
   gap: 4rem;
 }
 
-/* LOADING */
+/* ================= LOADING ================= */
 .loading {
   display: flex;
   flex-direction: column;
@@ -361,23 +361,13 @@ export default {
   animation: spin 0.8s linear infinite;
 }
 
-.tiny-spinner {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 2px solid #1976d2;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.6s linear infinite;
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-/* HEADER */
+/* ================= HEADER ================= */
 .shop-header {
   text-align: center;
   display: flex;
@@ -386,6 +376,7 @@ export default {
 
   h1 {
     font-size: clamp(1.8rem, 5vw, 2.5rem);
+    font-weight: 700;
   }
 
   p {
@@ -394,7 +385,7 @@ export default {
   }
 }
 
-/* FILTER BAR */
+/* ================= FILTER ================= */
 .filter-bar {
   display: flex;
   justify-content: space-between;
@@ -405,7 +396,6 @@ export default {
   scrollbar-width: none;
 }
 
-/* TABS */
 .tabs {
   position: relative;
   display: flex;
@@ -426,7 +416,8 @@ export default {
   font-size: 0.85rem;
   padding: 0.4rem 0.2rem;
   cursor: pointer;
-  color: #666;
+  color: #777;
+  transition: color 0.2s ease;
 }
 
 .tabs button.active {
@@ -442,42 +433,54 @@ export default {
   border-radius: 2px;
 }
 
-/* SEARCH */
+/* ================= SEARCH ================= */
 .search {
-  padding: 0.6rem 1rem;
+  padding: 0.7rem 1.2rem;
   border-radius: 999px;
-  border: 1px solid #ddd;
-  min-width: 220px;
+  border: 1px solid #e5e5e5;
+  min-width: 420px;
   max-width: 50%;
-
   display: flex;
   align-self: center;
+
+  transition:
+    border 0.2s ease,
+    box-shadow 0.2s ease;
+
+  &:focus {
+    outline: none;
+    border-color: #000;
+    box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
+  }
 }
 
-/* GRID */
+/* ================= GRID ================= */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 2.2rem;
 }
 
-/* CARD */
+/* ================= CARD ================= */
 .card {
   background: #fff;
-  border-radius: 18px;
-  padding: 1.2rem;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.06);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.05);
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  transition: box-shadow 0.3s ease;
 }
 
-/* IMAGE */
+.card:hover {
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.08);
+}
+
+/* ================= IMAGE ================= */
 .image-wrap {
-  height: 260px;
-  border-radius: 14px;
+  height: 280px;
   overflow: hidden;
-  background: #f4f4f4;
+  background: #f5f5f5;
   cursor: pointer;
 }
 
@@ -485,88 +488,82 @@ export default {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.5s ease;
 }
 
-/* INFO */
-.info {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.5rem;
+.card:hover .image-wrap img {
+  transform: scale(1.07);
+}
 
-  h2 {
-    font-size: 1rem;
-    line-height: 1.2;
-  }
+/* ================= INFO ================= */
+.info {
+  padding: 1.4rem 1.4rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.info h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
 }
 
 .price {
-  font-weight: 600;
+  font-weight: 700;
   font-size: 0.95rem;
+  margin-top: 0.2rem;
+}
+
+/* ================= STOCK BADGES ================= */
+.out-of-stock-badge,
+.in-stock-badge {
+  font-size: 0.7rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  font-weight: 600;
+  width: fit-content;
+  margin-top: 0.4rem;
 }
 
 .out-of-stock-badge {
-  font-size: 0.75rem;
-  padding: 0.3rem 0.6rem;
-  background: #fce4e4;
-  color: #d32f2f;
-  border-radius: 4px;
-  font-weight: 600;
+  background: #fff0f0;
+  color: #c62828;
 }
 
 .in-stock-badge {
-  font-size: 0.75rem;
-  padding: 0.3rem 0.6rem;
-  background: #e8f5e9;
+  background: #edf7ed;
   color: #2e7d32;
-  border-radius: 4px;
-  font-weight: 600;
 }
 
-.loading-badge {
-  font-size: 0.75rem;
-  padding: 0.3rem 0.6rem;
-  background: #e3f2fd;
-  color: #1976d2;
-  border-radius: 4px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  animation: pulse 2s infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.6;
-  }
-}
-
-/* BUTTON */
+/* ================= BUTTON ================= */
 .add-btn {
-  margin-top: auto;
-  padding: 0.75rem;
+  margin: 0 1.4rem 1.6rem;
+  padding: 0.9rem;
   background: #000;
   color: #fff;
-  border-radius: 10px;
+  border-radius: 14px;
   font-size: 0.9rem;
+  font-weight: 500;
+  border: none;
+  cursor: pointer;
   position: relative;
   overflow: hidden;
-  transition: all 0.3s ease;
-
-  &:hover {
-    background: #222;
-  }
-
-  &:active {
-    transform: scale(0.98);
-  }
+  transition:
+    background 0.25s ease,
+    transform 0.15s ease;
 }
 
+.add-btn:hover {
+  background: #111;
+}
+
+.add-btn:active {
+  transform: scale(0.97);
+}
+
+/* Ripple */
 .ripple {
   position: absolute;
   border-radius: 50%;
@@ -583,13 +580,7 @@ export default {
   }
 }
 
-/* LOADING */
-.loading {
-  text-align: center;
-  color: #777;
-}
-
-/* ---------------- MOBILE ---------------- */
+/* ================= MOBILE ================= */
 @media (max-width: 768px) {
   .shop-page {
     margin: 4rem auto;
@@ -606,30 +597,25 @@ export default {
   }
 
   .image-wrap {
-    height: 220px;
+    height: 240px;
   }
 
   .grid {
-    gap: 1.5rem;
+    gap: 1.6rem;
   }
 }
 
-/* ---------------- SMALL MOBILE ---------------- */
 @media (max-width: 480px) {
   .grid {
     grid-template-columns: 1fr;
   }
 
-  .card {
-    padding: 1rem;
-  }
-
   .image-wrap {
-    height: 200px;
+    height: 220px;
   }
 
   .add-btn {
-    padding: 0.9rem;
+    padding: 1rem;
     font-size: 1rem;
   }
 }
