@@ -1,5 +1,6 @@
 <script>
 import CartNotification from "~/components/CartNotification.vue";
+import { fetchProductStock } from "~/utils/stock";
 
 export default {
   name: "SectionTwo",
@@ -12,6 +13,7 @@ export default {
       allProducts: [], // full dataset
       products: [], // displayed (max 5)
       loading: true,
+      productStockMap: {}, // map of product.id -> stock data
 
       activeCategory: "all",
       categories: [
@@ -71,8 +73,28 @@ export default {
         .eq("is_active", true);
 
       this.allProducts = data || [];
+
+      // Fetch stock data for all products
+      for (const product of this.allProducts) {
+        const stockData = await fetchProductStock(this.$supabase, product.id);
+        this.productStockMap[product.id] = stockData;
+      }
+
       this.selectProducts();
       this.loading = false;
+    },
+
+    hasStock(product) {
+      const stockData = this.productStockMap[product.id];
+      if (!stockData) return false;
+
+      if (Array.isArray(stockData)) {
+        // Product has sizes, check if any size has stock
+        return stockData.some((s) => s.stock_quantity > 0);
+      } else {
+        // Single size product
+        return stockData?.stock_quantity > 0;
+      }
     },
 
     /* -----------------------------
@@ -83,6 +105,9 @@ export default {
         category === "all"
           ? this.allProducts
           : this.allProducts.filter((p) => p.category === category);
+
+      // Only show products with stock
+      pool = pool.filter((p) => this.hasStock(p));
 
       // Shuffle array
       const shuffled = [...pool].sort(() => 0.5 - Math.random());
@@ -287,6 +312,7 @@ export default {
             {{ product.name }}
           </h3>
           <span class="price">GH¢ {{ product.price }}</span>
+          <span class="stock-badge in-stock">✓ In Stock</span>
         </div>
 
         <button class="add-btn" @click="addToCart(product, $event)">
@@ -430,6 +456,20 @@ export default {
 .price {
   font-weight: 600;
   font-size: 0.9rem;
+}
+
+.stock-badge {
+  display: inline-block;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  margin-top: 0.4rem;
+
+  &.in-stock {
+    background: #d4edda;
+    color: #155724;
+  }
 }
 
 /* ================= BUTTON ================= */

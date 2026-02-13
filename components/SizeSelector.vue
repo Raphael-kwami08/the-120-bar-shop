@@ -10,6 +10,10 @@ const props = defineProps({
     type: Array,
     required: true,
   },
+  sizeStock: {
+    type: Object,
+    default: () => ({}),
+  },
 });
 
 const emit = defineEmits(["update:modelValue"]);
@@ -27,6 +31,10 @@ function selectSize(size) {
   selected.value = size;
   emit("update:modelValue", size);
 }
+
+function hasSizeStock(size) {
+  return (props.sizeStock[size] ?? 0) > 0;
+}
 </script>
 
 <template>
@@ -37,10 +45,15 @@ function selectSize(size) {
         v-for="size in sizes"
         :key="size"
         class="size-btn"
-        :class="{ active: selected === size }"
+        :class="{
+          active: selected === size,
+          disabled: !hasSizeStock(size),
+        }"
+        :disabled="!hasSizeStock(size)"
         @click="selectSize(size)"
       >
         {{ size }}
+        <span v-if="!hasSizeStock(size)" class="out-badge">Out</span>
       </button>
     </div>
   </div>
@@ -73,9 +86,10 @@ function selectSize(size) {
   cursor: pointer;
   transition: all 0.2s ease;
   font-size: 0.9rem;
+  position: relative;
 }
 
-.size-btn:hover {
+.size-btn:hover:not(.disabled) {
   border-color: #000;
 }
 
@@ -84,5 +98,19 @@ function selectSize(size) {
   color: #fff;
   border-color: #000;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.size-btn.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: #ddd;
+  background: #f5f5f5;
+}
+
+.out-badge {
+  display: block;
+  font-size: 0.65rem;
+  color: #999;
+  font-weight: 600;
 }
 </style>

@@ -4,6 +4,7 @@ import { useRoute } from "vue-router";
 import { useHead, useAsyncData } from "#imports";
 import CartNotification from "~/components/CartNotification.vue";
 import SizeSelector from "~/components/SizeSelector.vue";
+import { fetchProductStock } from "~/utils/stock";
 
 const route = useRoute();
 const { $supabase, $gsap } = useNuxtApp();
@@ -15,6 +16,7 @@ const activeImage = ref("");
 const quantity = ref(1);
 const selectedSize = ref(null);
 const added = ref(false);
+const stockData = ref(null);
 
 /* REFS */
 const container = ref(null);
@@ -67,6 +69,13 @@ if (productData.value) {
       .map((i) => i.image_url) || [];
 
   activeImage.value = images.value[0] || "";
+
+  // Fetch stock data in background (don't block UI)
+  if (product.value.id) {
+    fetchProductStock($supabase, product.value.id).then((data) => {
+      stockData.value = data;
+    });
+  }
 }
 
 // Watch for product data changes and animate when it arrives
@@ -74,6 +83,12 @@ watch(
   () => productData.value,
   (newVal) => {
     if (newVal && product.value) {
+      // Fetch stock when product data changes (non-blocking)
+      if (product.value.id) {
+        fetchProductStock($supabase, product.value.id).then((data) => {
+          stockData.value = data;
+        });
+      }
       // Add a small delay to ensure DOM refs are available
       setTimeout(() => animateProductPage(), 0);
     }
@@ -119,6 +134,13 @@ onMounted(() => {
             .map((i) => i.image_url) || [];
         activeImage.value = images.value[0] || "";
 
+        // Fetch stock for the product in background
+        if (product.value.id) {
+          fetchProductStock($supabase, product.value.id).then((data) => {
+            stockData.value = data;
+          });
+        }
+
         // Animate after fallback data is loaded
         animateProductPage();
       }
@@ -147,6 +169,65 @@ useHead(() =>
     : {},
 );
 
+/* ---------------- STOCK HELPERS ---------------- */
+const sizeStockMap = computed(() => {
+  const map = {};
+  if (Array.isArray(stockData.value)) {
+    stockData.value.forEach((s) => {
+      map[s.size] = s.stock_quantity;
+    });
+  }
+  return map;
+});
+
+const availableSizes = computed(() => {
+  if (!product.value?.sizes || product.value.sizes.length === 0) {
+    return [];
+  }
+  // Only return sizes that have stock > 0
+  return product.value.sizes.filter((size) => sizeStockMap.value[size] > 0);
+});
+
+const currentStock = computed(() => {
+  if (!stockData.value) return 0;
+
+  if (Array.isArray(stockData.value)) {
+    if (selectedSize.value) {
+      const sizeStock = stockData.value.find(
+        (s) => s.size === selectedSize.value,
+      );
+      return sizeStock?.stock_quantity ?? 0;
+    }
+    return stockData.value.length > 0
+      ? (stockData.value[0].stock_quantity ?? 0)
+      : 0;
+  } else if (stockData.value && typeof stockData.value === "object") {
+    const stock = stockData.value;
+    return stock.stock_quantity ?? 0;
+  }
+  return 0;
+});
+
+const isOutOfStock = computed(() => {
+  return currentStock.value <= 0;
+});
+
+const sizeStockRecordExists = computed(() => {
+  if (!selectedSize.value) return false;
+
+  if (Array.isArray(stockData.value)) {
+    return stockData.value.some((s) => s.size === selectedSize.value);
+  }
+  return !!stockData.value;
+});
+
+const stockLabel = computed(() => {
+  const stock = currentStock.value;
+  if (stock === 0) return "Out of stock";
+  if (stock <= 3) return `Only ${stock} left in stock`;
+  return `${stock} in stock`;
+});
+
 /* ---------------- IMAGE SWITCH ---------------- */
 function setImage(img) {
   if (img === activeImage.value) return;
@@ -157,6 +238,12 @@ function setImage(img) {
 function addToCart() {
   const needsSize = product.value?.sizes?.length > 0;
   if (needsSize && !selectedSize.value) return;
+
+  // Check stock availability
+  if (isOutOfStock.value) {
+    alert("This item is out of stock");
+    return;
+  }
 
   const stored = localStorage.getItem("cart");
   const cart = stored ? JSON.parse(stored) : [];
@@ -275,21 +362,44 @@ function animateProductPage() {
         </div>
 
         <SizeSelector
-          v-if="product.sizes?.length"
           v-model="selectedSize"
           :sizes="product.sizes"
+          :size-stock="sizeStockMap"
         />
+
+        <!-- STOCK INFO -->
+        <div class="stock-info">
+          <div
+            v-if="
+              sizeStockRecordExists && currentStock <= 3 && currentStock > 0
+            "
+            class="stock-badge low-stock"
+          >
+            Only {{ currentStock }} left in stock
+          </div>
+          <p
+            v-else-if="sizeStockRecordExists && currentStock > 3"
+            class="stock-text"
+          >
+            {{ currentStock }} available
+          </p>
+        </div>
 
         <button
           ref="addBtn"
           class="add-btn"
           @click="addToCart"
-          :disabled="product.sizes?.length && !selectedSize"
+          :disabled="
+            (product.sizes?.length > 0 && !selectedSize) ||
+            (sizeStockRecordExists && isOutOfStock)
+          "
         >
           {{
-            product.sizes?.length && !selectedSize
+            !selectedSize && product.sizes?.length > 0
               ? "Select a size"
-              : `Add to cart — GH¢ ${product.price * quantity}`
+              : sizeStockRecordExists && isOutOfStock
+                ? "Out of stock"
+                : `Add to cart — GH¢ ${product.price * quantity}`
           }}
         </button>
       </div>
@@ -416,6 +526,48 @@ function animateProductPage() {
   cursor: not-allowed;
   position: relative;
   z-index: 10;
+}
+
+/* STOCK INFO */
+.stock-info {
+  margin: 1rem 0;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.stock-badge {
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  &.out-of-stock {
+    background: #fce4e4;
+    color: #c00;
+  }
+
+  &.low-stock {
+    background: #fff3cd;
+    color: #856404;
+  }
+}
+
+.stock-text {
+  font-size: 0.9rem;
+  color: #666;
+  margin: 0;
+}
+
+.out-of-stock-message {
+  padding: 1rem;
+  background: #fce4e4;
+  border-radius: 8px;
+  color: #c00;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-align: center;
+  margin: 1rem 0;
 }
 
 /* DEBUG: force-visible highlight for troubleshooting - remove after debug */

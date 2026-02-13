@@ -1,4 +1,6 @@
 <script>
+import { checkStock, decreaseStock } from "~/utils/stock";
+
 export default {
   name: "CartPage",
 
@@ -189,6 +191,28 @@ export default {
       this.syncCartToSupabase();
     },
 
+    async validateAndIncreaseQuantity(item) {
+      try {
+        // Check if enough stock is available
+        const { available, currentStock } = await checkStock(
+          this.$supabase,
+          item.id,
+          item.size || null,
+          item.quantity + 1,
+        );
+
+        if (!available) {
+          this.errorMsg = `Cannot increase: Only ${currentStock} in stock`;
+          return;
+        }
+
+        this.increase(item);
+      } catch (err) {
+        console.error("Stock check error:", err);
+        this.errorMsg = "Failed to check stock availability";
+      }
+    },
+
     /* ================= ORDER (FIXED) ================= */
     async placeOrder() {
       this.errorMsg = "";
@@ -254,6 +278,23 @@ export default {
         return;
       }
 
+      /* 1️⃣.5️⃣ Validate stock before creating order */
+      for (let cartItem of cartItems) {
+        const localItem = this.cart.find((ci) => ci.id === cartItem.product_id);
+        const { available, currentStock } = await checkStock(
+          this.$supabase,
+          cartItem.product_id,
+          localItem?.size || null,
+          cartItem.quantity,
+        );
+
+        if (!available) {
+          this.errorMsg = `Insufficient stock for ${cartItem.products.name}: Only ${currentStock} available`;
+          this.placingOrder = false;
+          return;
+        }
+      }
+
       /* 2️⃣ Create order */
       const { data: order, error: orderError } = await this.$supabase
         .from("orders")
@@ -303,6 +344,24 @@ export default {
         this.errorMsg = "Failed to save order items.";
         this.placingOrder = false;
         return;
+      }
+
+      /* 3️⃣.5️⃣ Decrease stock for each order item */
+      for (let cartItem of cartItems) {
+        const localItem = this.cart.find((ci) => ci.id === cartItem.product_id);
+        const { success, error: stockError } = await decreaseStock(
+          this.$supabase,
+          cartItem.product_id,
+          localItem?.size || null,
+          cartItem.quantity,
+        );
+
+        if (!success) {
+          console.error("STOCK DEDUCTION ERROR:", stockError);
+          this.errorMsg = `Failed to update stock for ${cartItem.products.name}`;
+          this.placingOrder = false;
+          return;
+        }
       }
 
       /* 4️⃣ Close cart */
@@ -400,7 +459,7 @@ export default {
               <div class="quantity">
                 <button @click="decrease(item)">−</button>
                 <span>{{ item.quantity }}</span>
-                <button @click="increase(item)">+</button>
+                <button @click="validateAndIncreaseQuantity(item)">+</button>
               </div>
             </div>
 

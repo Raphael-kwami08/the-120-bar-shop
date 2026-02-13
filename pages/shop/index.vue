@@ -1,5 +1,6 @@
 <script>
 import CartNotification from "~/components/CartNotification.vue";
+import { fetchProductStock } from "~/utils/stock";
 
 export default {
   name: "ShopPage",
@@ -11,6 +12,7 @@ export default {
     return {
       products: [],
       loading: true,
+      productStockMap: {},
 
       search: "",
       activeCategory: "all",
@@ -73,6 +75,27 @@ export default {
 
       this.products = data || [];
       this.loading = false;
+
+      // Fetch stock data for all products in parallel (don't block UI)
+      this.products.forEach((product) => {
+        fetchProductStock(this.$supabase, product.id).then((stockData) => {
+          this.productStockMap[product.id] = stockData;
+          this.$forceUpdate();
+        });
+      });
+    },
+
+    hasStock(product) {
+      const stockData = this.productStockMap[product.id];
+      if (!stockData) return false;
+
+      if (Array.isArray(stockData)) {
+        // Product has sizes, check if any size has stock
+        return stockData.some((s) => s.stock_quantity > 0);
+      } else {
+        // Single size product
+        return stockData?.stock_quantity > 0;
+      }
     },
 
     /* ---------------- FILTER ---------------- */
@@ -262,6 +285,10 @@ export default {
             {{ product.name }}
           </h2>
           <span class="price">GH¢ {{ product.price }}</span>
+          <span v-if="!hasStock(product)" class="out-of-stock-badge"
+            >Out of stock</span
+          >
+          <span v-else class="in-stock-badge">In stock</span>
         </div>
 
         <button class="add-btn" @click="addToCart(product, $event)">
@@ -416,6 +443,24 @@ export default {
 .price {
   font-weight: 600;
   font-size: 0.95rem;
+}
+
+.out-of-stock-badge {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  background: #fce4e4;
+  color: #d32f2f;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.in-stock-badge {
+  font-size: 0.75rem;
+  padding: 0.3rem 0.6rem;
+  background: #e8f5e9;
+  color: #2e7d32;
+  border-radius: 4px;
+  font-weight: 600;
 }
 
 /* BUTTON */

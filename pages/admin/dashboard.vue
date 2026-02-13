@@ -1,4 +1,6 @@
 <script setup>
+import { fetchLowStockProducts } from "~/utils/stock";
+
 definePageMeta({
   layout: "admin",
 });
@@ -13,6 +15,7 @@ const stats = ref({
 });
 
 const recentOrders = ref([]);
+const lowStockProducts = ref([]);
 const loading = ref(true);
 
 const cardsEl = ref(null);
@@ -21,6 +24,7 @@ const tableEl = ref(null);
 onMounted(async () => {
   await loadStats();
   await loadRecentOrders();
+  await loadLowStockProducts();
   loading.value = false;
 });
 
@@ -63,6 +67,10 @@ async function loadRecentOrders() {
     .limit(5);
 
   recentOrders.value = data || [];
+}
+
+async function loadLowStockProducts() {
+  lowStockProducts.value = await fetchLowStockProducts($supabase, 3);
 }
 
 function formatDate(date) {
@@ -129,6 +137,32 @@ function formatDate(date) {
           </tr>
         </tbody>
       </table>
+    </section>
+
+    <!-- LOW STOCK ALERT -->
+    <section v-if="!loading && lowStockProducts.length > 0" class="low-stock">
+      <h2>⚠️ Low Stock Alert</h2>
+
+      <div class="low-stock-grid">
+        <div
+          v-for="item in lowStockProducts"
+          :key="`${item.product_id}-${item.size}`"
+          class="stock-item"
+        >
+          <div class="stock-header">
+            <h4>{{ item.product_name }}</h4>
+            <span v-if="item.size !== 'default'" class="size-tag">
+              {{ item.size }}
+            </span>
+          </div>
+          <div class="stock-quantity">
+            <span class="label">Available:</span>
+            <strong :class="{ critical: item.stock_quantity === 0 }">
+              {{ item.stock_quantity }} units
+            </strong>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
 </template>
@@ -299,6 +333,94 @@ td:first-child {
 .status.cancelled {
   background: #fab1a0;
   color: #e17055;
+}
+
+.status.cancelled {
+  background: #fab1a0;
+  color: #e17055;
+}
+
+/* LOW STOCK SECTION */
+.low-stock {
+  padding: 2rem;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border: 2px solid #ffc107;
+  border-left: 5px solid #ff9800;
+}
+
+.low-stock h2 {
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin: 0 0 1.5rem 0;
+  color: #ff6b00;
+}
+
+.low-stock-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.stock-item {
+  padding: 1.2rem;
+  background: linear-gradient(135deg, #fff9f0 0%, #ffe8cc 100%);
+  border-radius: 12px;
+  border: 1px solid #ffd699;
+  transition: all 0.3s;
+}
+
+.stock-item:hover {
+  box-shadow: 0 6px 20px rgba(255, 107, 0, 0.15);
+  transform: translateY(-2px);
+}
+
+.stock-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.8rem;
+  gap: 0.8rem;
+}
+
+.stock-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #333;
+  font-weight: 600;
+}
+
+.size-tag {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  background: #ffb300;
+  color: #fff;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.stock-quantity {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.stock-quantity .label {
+  font-size: 0.85rem;
+  color: #666;
+  font-weight: 500;
+}
+
+.stock-quantity strong {
+  font-size: 1.1rem;
+  color: #ff6b00;
+
+  &.critical {
+    color: #c00;
+    font-weight: 800;
+  }
 }
 
 /* RESPONSIVE */

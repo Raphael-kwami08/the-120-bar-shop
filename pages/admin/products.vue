@@ -1,5 +1,11 @@
 <script setup>
 import SizeManager from "~/components/SizeManager.vue";
+import {
+  createProductStock,
+  syncProductStock,
+  fetchProductStock,
+  updateStock,
+} from "~/utils/stock";
 
 definePageMeta({ layout: "admin" });
 
@@ -37,6 +43,9 @@ const dragOverlay = ref(false);
 
 const gridEl = ref(null);
 const fileInput = ref(null);
+
+// Stock state
+const stockInputs = ref({});
 
 onMounted(loadProducts);
 
@@ -133,6 +142,30 @@ async function createProduct() {
     .select()
     .single();
 
+  // Create stock records
+  if (product.id) {
+    await createProductStock(
+      $supabase,
+      product.id,
+      form.value.sizes && form.value.sizes.length > 0 ? form.value.sizes : null,
+    );
+
+    // Set initial stock quantities if provided
+    if (form.value.sizes && form.value.sizes.length > 0) {
+      for (const size of form.value.sizes) {
+        const qty = stockInputs.value[size] || 0;
+        if (qty > 0) {
+          await updateStock($supabase, product.id, size, qty);
+        }
+      }
+    } else {
+      const qty = stockInputs.value["default"] || 0;
+      if (qty > 0) {
+        await updateStock($supabase, product.id, null, qty);
+      }
+    }
+  }
+
   await uploadImages(product.id);
 }
 
@@ -153,6 +186,28 @@ async function updateProduct() {
           : null,
     })
     .eq("id", id);
+
+  // Sync stock records (add new sizes, remove deleted sizes)
+  await syncProductStock(
+    $supabase,
+    id,
+    form.value.sizes && form.value.sizes.length > 0 ? form.value.sizes : null,
+  );
+
+  // Update stock quantities for all sizes
+  if (form.value.sizes && form.value.sizes.length > 0) {
+    for (const size of form.value.sizes) {
+      const qty = stockInputs.value[size];
+      if (qty !== undefined && qty >= 0) {
+        await updateStock($supabase, id, size, qty);
+      }
+    }
+  } else {
+    const qty = stockInputs.value["default"];
+    if (qty !== undefined && qty >= 0) {
+      await updateStock($supabase, id, null, qty);
+    }
+  }
 
   await uploadImages(id);
 }
@@ -186,7 +241,7 @@ async function uploadImages(productId) {
   }
 }
 
-function editProduct(product) {
+async function editProduct(product) {
   isEditing.value = true;
   editingProductId.value = product.id;
 
@@ -202,6 +257,18 @@ function editProduct(product) {
       image_url: i.image_url,
     })),
   };
+
+  // Load existing stock for this product
+  stockInputs.value = {};
+  const existingStock = await fetchProductStock($supabase, product.id);
+
+  if (Array.isArray(existingStock)) {
+    existingStock.forEach((stock) => {
+      stockInputs.value[stock.size] = stock.stock_quantity;
+    });
+  } else if (existingStock) {
+    stockInputs.value[existingStock.size] = existingStock.stock_quantity;
+  }
 
   showModal.value = true;
 }
@@ -224,6 +291,7 @@ async function deleteProduct(p) {
 function closeModal() {
   form.value.images.forEach((i) => i.url && URL.revokeObjectURL(i.url));
   form.value = resetForm();
+  stockInputs.value = {};
   showModal.value = false;
   isEditing.value = false;
   editingProductId.value = null;
@@ -300,6 +368,30 @@ function resetForm() {
 
         <!-- SIZE MANAGER -->
         <SizeManager v-model="form.sizes" />
+
+        <!-- STOCK INPUTS -->
+        <div v-if="form.sizes && form.sizes.length > 0" class="stock-section">
+          <h4>Stock by Size</h4>
+          <div v-for="size in form.sizes" :key="size" class="stock-input-row">
+            <label>{{ size }}</label>
+            <input
+              v-model.number="stockInputs[size]"
+              type="number"
+              min="0"
+              placeholder="0"
+            />
+          </div>
+        </div>
+
+        <div v-else class="stock-section">
+          <h4>Stock Quantity</h4>
+          <input
+            v-model.number="stockInputs['default']"
+            type="number"
+            min="0"
+            placeholder="0"
+          />
+        </div>
 
         <input
           ref="fileInput"
@@ -465,6 +557,8 @@ function resetForm() {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+  overflow-y: auto;
+  height: 80%;
 
   input {
     padding: 0.7rem 1rem;
@@ -511,5 +605,42 @@ function resetForm() {
   height: 60px;
   object-fit: cover;
   border-radius: 8px;
+}
+
+/* ---------- STOCK SECTION ---------- */
+.stock-section {
+  padding: 1rem;
+  background: #f9f9f9;
+  border-radius: 12px;
+  border: 1px solid #efefef;
+
+  h4 {
+    margin: 0 0 0.8rem 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #333;
+  }
+}
+
+.stock-input-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+  align-items: center;
+  margin-bottom: 0.6rem;
+
+  label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #555;
+  }
+
+  input {
+    width: 100%;
+  }
+
+  &:last-child {
+    margin-bottom: 0;
+  }
 }
 </style>

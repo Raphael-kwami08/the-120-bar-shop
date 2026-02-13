@@ -1,4 +1,6 @@
 <script setup>
+import { fetchProductStock } from "~/utils/stock";
+
 definePageMeta({ layout: "admin" });
 
 const { $supabase, $gsap } = useNuxtApp();
@@ -34,8 +36,8 @@ onMounted(async () => {
         )
         .eq("order_id", order.order_id);
 
-      // Fetch product images for each item
-      const itemsWithImages = await Promise.all(
+      // Fetch product images and stock for each item
+      const itemsWithImagesAndStock = await Promise.all(
         (items || []).map(async (item) => {
           const { data: images } = await $supabase
             .from("product_images")
@@ -43,16 +45,35 @@ onMounted(async () => {
             .eq("product_id", item.product_id)
             .limit(3);
 
+          // Fetch current stock for this product size
+          const stockData = await fetchProductStock(
+            $supabase,
+            item.product_id,
+            item.selected_size || null,
+          );
+
+          let currentStock = 0;
+
+          if (stockData && typeof stockData === "object") {
+            if (Array.isArray(stockData)) {
+              currentStock =
+                stockData.length > 0 ? stockData[0].stock_quantity : 0;
+            } else {
+              currentStock = stockData.stock_quantity ?? 0;
+            }
+          }
+
           return {
             ...item,
             images: images?.map((i) => i.image_url) || [],
+            current_stock: currentStock,
           };
         }),
       );
 
       return {
         ...order,
-        items: itemsWithImages,
+        items: itemsWithImagesAndStock,
       };
     }),
   );
@@ -367,6 +388,17 @@ function printOrder() {
             <span v-if="item.selected_size" class="size-badge">
               Size: {{ item.selected_size }}
             </span>
+            <div v-if="item.current_stock !== null" class="stock-status">
+              <span
+                v-if="item.current_stock === 0"
+                class="stock-badge out-of-stock"
+              >
+                Out of stock
+              </span>
+              <span v-else class="stock-info">
+                {{ item.current_stock }} remaining
+              </span>
+            </div>
           </div>
 
           <span>GH¢ {{ item.unit_price }}</span>
@@ -671,6 +703,31 @@ function printOrder() {
 .info span {
   font-size: 0.9rem;
   color: #666;
+}
+
+.stock-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.stock-badge {
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+
+  &.out-of-stock {
+    background: #fce4e4;
+    color: #c00;
+  }
+}
+
+.stock-info {
+  font-size: 0.85rem;
+  color: #666;
+  font-weight: 500;
 }
 
 .size-badge {
