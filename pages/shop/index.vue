@@ -31,12 +31,15 @@ export default {
           label: "Jewelries & Accessories",
           value: "Accessories & Accessories",
         },
-        { label: "Dress", value: "Dress" },
+        { label: "Dress & Skirts", value: "Dress" },
         { label: "Joggers", value: "Joggers" },
         { label: "Thrifted", value: "Thrifted" },
         { label: "Longs Sleeve", value: "Longs Sleeve" },
         { label: "Hats & Caps", value: "Hats & Caps" },
         { label: "Jerseys", value: "Jersey" },
+        { label: "Bags", value: "Bag" },
+        { label: "Footwear & Steppers", value: "Footwear" },
+        { label: "Perfumes & Colognes", value: "Perfume & Cologne" },
       ],
     };
   },
@@ -438,7 +441,7 @@ export default {
   padding: 0.7rem 1.2rem;
   border-radius: 999px;
   border: 1px solid #e5e5e5;
-  min-width: 420px;
+  min-width: 350px;
   max-width: 50%;
   display: flex;
   align-self: center;

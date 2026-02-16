@@ -26,8 +26,12 @@
 
         <div class="col">
           <span>Follow</span>
-          <a href="#" target="_blank">Instagram</a>
-          <a href="#" target="_blank">Twitter</a>
+          <a href="https://www.instagram.com/the120barshop/" target="_blank"
+            >Instagram</a
+          >
+          <a href="https://www.tiktok.com/@the120barshop" target="_blank"
+            >Tiktok</a
+          >
         </div>
       </div>
     </div>

@@ -29,6 +29,13 @@ const categories = [
   { label: "Longs Sleeve", value: "Longs Sleeve", requiresSizes: true },
   { label: "Hats & Caps", value: "Hats & Caps", requiresSizes: false },
   { label: "Jerseys", value: "Jersey", requiresSizes: false },
+  { label: "Bags", value: "Bag", requiresSizes: false },
+  { label: "Footwear & Steppers", value: "Footwear", requiresSizes: false },
+  {
+    label: "Perfumes & Colognes",
+    value: "Perfume & Cologne",
+    requiresSizes: false,
+  },
 ];
 
 const products = ref([]);
