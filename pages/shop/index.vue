@@ -25,7 +25,7 @@ export default {
         { label: "T-Shirts", value: "T-Shirt" },
         { label: "Shorts", value: "Shorts" },
         { label: "Tank Tops & Socks", value: "Tank Top" },
-        { label: "Jeans", value: "Jeans" },
+        { label: "Jeans & Jorts", value: "Jeans" },
         { label: "Hoodies", value: "Hoodie" },
         {
           label: "Jewelries & Accessories",
@@ -620,4 +620,3 @@ export default {
   }
 }
 </style>
-
