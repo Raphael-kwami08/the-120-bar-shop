@@ -13,23 +13,49 @@
 
       <!-- LINKS -->
       <div class="links">
+        <!-- SHOP -->
         <div class="col">
           <span>Shop</span>
           <NuxtLink to="/shop">All Products</NuxtLink>
           <NuxtLink to="/cart">Cart</NuxtLink>
+          <NuxtLink to="/size-guide">Size Guide</NuxtLink>
         </div>
 
+        <!-- CUSTOMER CARE -->
+        <div class="col">
+          <span>Customer Care</span>
+          <NuxtLink to="/shipping-policy">Shipping Policy</NuxtLink>
+          <NuxtLink to="/refund-policy">Refund Policy</NuxtLink>
+          <NuxtLink to="/faq">FAQ</NuxtLink>
+          <NuxtLink to="/contact">Contact Us</NuxtLink>
+        </div>
+
+        <!-- LEGAL -->
+        <div class="col">
+          <span>Legal</span>
+          <NuxtLink to="/terms">Terms & Conditions</NuxtLink>
+          <NuxtLink to="/privacy-policy">Privacy Policy</NuxtLink>
+        </div>
+
+        <!-- COMPANY -->
         <div class="col">
           <span>Company</span>
           <NuxtLink to="/about">About</NuxtLink>
         </div>
 
+        <!-- FOLLOW -->
         <div class="col">
           <span>Follow</span>
-          <a href="https://www.instagram.com/the120barshop/" target="_blank"
+          <a
+            href="https://www.instagram.com/the120barshop/"
+            target="_blank"
+            rel="noopener"
             >Instagram</a
           >
-          <a href="https://www.tiktok.com/@the120barshop" target="_blank"
+          <a
+            href="https://www.tiktok.com/@the120barshop"
+            target="_blank"
+            rel="noopener"
             >Tiktok</a
           >
         </div>
@@ -99,7 +125,7 @@ onMounted(() => {
 /* LINKS */
 .links {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 2rem;
 }
 
@@ -150,7 +176,7 @@ onMounted(() => {
   }
 
   .links {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, 1fr);
   }
 
   .bottom {
